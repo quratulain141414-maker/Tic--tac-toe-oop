@@ -1,0 +1,112 @@
+import tkinter as tk
+from tkinter import messagebox
+from abc import ABC, abstractmethod
+import random
+
+# 1. Abstract Base Class (The Blueprint)
+class Player(ABC):
+    def __init__(self, symbol):
+        self.symbol = symbol
+
+    @abstractmethod
+    def get_move(self, board_state):
+        """Har player ko apna move define karna padega"""
+        pass
+
+# 2. Concrete Classes (Implementation)
+class HumanPlayer(Player):
+    def get_move(self, board_state):
+        # Human click ka wait karega, isliye yahan return None hai
+        return None
+
+class AIPlayer(Player):
+    def get_move(self, board_state):
+        # 8 Winning combinations jo game mein use hoti hain
+        wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+        
+        # --- RULE 1: KYA COMPUTER APNI 3 KI LINE COMPLETE KAR KE JEET SAKTA HAI? ---
+        for w in wins:
+            line = [board_state[w[0]], board_state[w[1]], board_state[w[2]]]
+            # Agar line mein 2 'O' hain aur 1 jagah khali hai, to wahan lagao aur jeeto!
+            if line.count(self.symbol) == 2 and line.count('') == 1:
+                for index in w:
+                    if board_state[index] == '':
+                        return index
+
+        # --- RULE 2: KYA HUMAN JEETNE WALA HAI? AGAR HAAN, TO USKO BLOCK KRO! ---
+        human_symbol = 'X' if self.symbol == 'O' else 'O'
+        for w in wins:
+            line = [board_state[w[0]], board_state[w[1]], board_state[w[2]]]
+            # Agar line mein 2 'X' hain aur 1 jagah khali hai, to wahan block karo!
+            if line.count(human_symbol) == 2 and line.count('') == 1:
+                for index in w:
+                    if board_state[index] == '':
+                        return index
+
+        # --- RULE 3: AGAR KOI CRITICAL SITUATION NAHI HAI, TO RANDOM MOVE KHELO ---
+        available = [i for i, x in enumerate(board_state) if x == '']
+        return random.choice(available) if available else None
+
+# 3. Main Game Class
+class TicTacToe:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Smart OOP Tic Tac Toe")
+        
+        self.board = [''] * 9
+        self.player1 = HumanPlayer('X')
+        self.player2 = AIPlayer('O')  # Smart Computer AI
+        self.current_player = self.player1
+        
+        self.buttons = []
+        self.create_board()
+
+    def create_board(self):
+        for i in range(9):
+            btn = tk.Button(self.root, text='', font=('Arial', 24), width=5, height=2,
+                            command=lambda i=i: self.make_move(i))
+            btn.grid(row=i//3, column=i%3)
+            self.buttons.append(btn)
+
+    def make_move(self, index):
+        if self.board[index] == '' and self.current_player == self.player1:
+            self.update_board(index)
+            
+            # AI ka move
+            if not self.check_game_over():
+                self.switch_player()
+                ai_move = self.player2.get_move(self.board)
+                if ai_move is not None:
+                    self.update_board(ai_move)
+                    self.check_game_over()
+                    self.switch_player()
+
+    def update_board(self, index):
+        self.board[index] = self.current_player.symbol
+        self.buttons[index].config(text=self.current_player.symbol)
+
+    def switch_player(self):
+        self.current_player = self.player2 if self.current_player == self.player1 else self.player1
+
+    def check_game_over(self):
+        wins = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+        for w in wins:
+            if self.board[w[0]] == self.board[w[1]] == self.board[w[2]] != '':
+                messagebox.showinfo("Game Over", f"Player {self.current_player.symbol} Wins!")
+                self.reset()
+                return True
+        if '' not in self.board:
+            messagebox.showinfo("Game Over", "It's a Draw!")
+            self.reset()
+            return True
+        return False
+
+    def reset(self):
+        self.board = [''] * 9
+        for btn in self.buttons: btn.config(text='')
+        self.current_player = self.player1
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    TicTacToe(root)
+    root.mainloop()
